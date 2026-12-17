@@ -1,0 +1,26 @@
+{
+  "name": "madurai-the-living-city",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "audit": "npm audit"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource/noto-sans-tamil": "^5.3.1",
+    "@fontsource/noto-serif-tamil": "^5.3.1",
+    "gsap": "^3.12.5",
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}
