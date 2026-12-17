@@ -59,14 +59,16 @@ export function createCityHUD(root, store, { onReset, onFilter }) {
   const emptyP = el('p'); const clearBtn = el('button', { className: 'btn', attrs: { type: 'button' } });
   const empty = el('div', { attrs: { hidden: '' } }, [emptyP, clearBtn]);
   const menuTitle = el('h2'); const menuCount = el('span', { className: 'menu__count' });
-  const menu = el('nav', { className: 'panel menu', attrs: { id: 'landmark-menu', hidden: '' } }, [el('div', { className: 'menu__head' }, [menuTitle, menuCount]), search, sections, empty]);
+  const menuClose = el('button', { className: 'sheet-close', text: '\u2715', attrs: { type: 'button' } });
+  const menuBody = el('div', { className: 'menu__body' }, [search, sections, empty]);
+  const menu = el('nav', { className: 'panel menu', attrs: { id: 'landmark-menu', hidden: '' } }, [el('div', { className: 'sheet-grab', attrs: { 'aria-hidden': 'true' } }), el('div', { className: 'menu__head' }, [menuTitle, menuCount, menuClose]), menuBody]);
 
   // About dialog
   const closeAbout = el('button', { className: 'btn btn-primary', attrs: { type: 'button' } });
-  const aboutT = el('h2', { attrs: { id: 'about-title' } }), aboutBody = el('p');
+  const aboutT = el('h2', { attrs: { id: 'about-title' } }), aboutBody = el('p'); const aboutX = el('button', { className: 'sheet-close sheet-close--abs', text: '\u2715', attrs: { type: 'button' } });
   const rows = ['documented', 'tradition', 'simulated'].map((k) => ({ k, badge: el('span', { className: `badge badge--${k === 'documented' ? 'history' : k}` }), txt: document.createTextNode('') }));
   const rowTxt = { documented: 'aboutDoc', tradition: 'aboutTrad', simulated: 'aboutSim' };
-  const about = el('section', { className: 'panel dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'about-title', hidden: '' } }, [aboutT, aboutBody, ...rows.map((r) => el('p', {}, [r.badge, r.txt])), closeAbout]);
+  const about = el('section', { className: 'panel dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'about-title', hidden: '' } }, [aboutX, aboutT, aboutBody, ...rows.map((r) => el('p', {}, [r.badge, r.txt])), closeAbout]);
   const scrim = el('div', { className: 'scrim', attrs: { hidden: '' } });
 
   // Fallback banner
@@ -78,6 +80,8 @@ export function createCityHUD(root, store, { onReset, onFilter }) {
 
   aboutBtn.addEventListener('click', () => actions.openAbout());
   closeAbout.addEventListener('click', () => actions.closeTopOverlay());
+  aboutX.addEventListener('click', () => actions.closeTopOverlay());
+  menuClose.addEventListener('click', () => actions.closeTopOverlay());
   scrim.addEventListener('click', () => actions.closeTopOverlay());
   exploreBtn.addEventListener('click', () => actions.toggleMenu());
   enBtn.addEventListener('click', () => actions.setLang('en'));
@@ -87,6 +91,26 @@ export function createCityHUD(root, store, { onReset, onFilter }) {
   retryBtn.addEventListener('click', () => store.retryWebgl?.());
   search.addEventListener('input', () => { filter = search.value.trim().toLowerCase(); renderList(); });
   clearBtn.addEventListener('click', () => { search.value = ''; filter = ''; group = null; onFilter(null); syncLegend(); renderList(); search.focus(); });
+
+  // Swipe down on the bottom sheet (phones) to close it.
+  const mobile = window.matchMedia('(max-width: 767px)');
+  let sy = null, dy = 0;
+  menu.addEventListener('touchstart', (e) => {
+    if (!mobile.matches || !store.getState().webglAvailable) return;
+    if (menuBody.scrollTop <= 0 || e.target.closest('.menu__head, .sheet-grab')) { sy = e.touches[0].clientY; dy = 0; }
+  }, { passive: true });
+  menu.addEventListener('touchmove', (e) => {
+    if (sy === null) return;
+    dy = e.touches[0].clientY - sy;
+    if (dy > 0) { menu.style.transition = 'none'; menu.style.transform = `translateY(${dy}px)`; if (e.cancelable) e.preventDefault(); }
+    else { dy = 0; menu.style.transform = ''; }
+  }, { passive: false });
+  const endSwipe = () => {
+    if (sy === null) return;
+    const d = dy; sy = null; dy = 0; menu.style.transition = ''; menu.style.transform = '';
+    if (d > 90) actions.closeTopOverlay();
+  };
+  menu.addEventListener('touchend', endSwipe); menu.addEventListener('touchcancel', endSwipe);
 
   function renderList() {
     clear(sections);
@@ -134,6 +158,7 @@ export function createCityHUD(root, store, { onReset, onFilter }) {
     menuTitle.textContent = t('explore', L); menuCount.textContent = `${landmarks.length} ${t('places', L)}`;
     emptyP.textContent = t('noMatch', L); clearBtn.textContent = t('clear', L);
     menu.hidden = detail || !(open || fallback); menu.classList.toggle('menu--fallback', fallback);
+    menuClose.hidden = fallback; menuClose.setAttribute('aria-label', t('close', L)); aboutX.setAttribute('aria-label', t('close', L));
     bTitle.textContent = t('noWebgl', L); bMsg.textContent = sm || WEBGL_MSG.NO_WEBGL[L === 'ta' ? 1 : 0]; bNote.textContent = t('fallbackNote', L); retryBtn.textContent = t('retry', L);
     banner.hidden = !fallback; if (fallback) banner.after(menu);
     aboutT.textContent = t('aboutTitle', L); aboutBody.textContent = t('aboutBody', L); closeAbout.textContent = t('close', L);

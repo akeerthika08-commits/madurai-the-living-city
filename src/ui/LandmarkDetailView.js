@@ -19,6 +19,22 @@ export function createDetailView(root, store, { onReset, getScene }) {
   const words = (text) => text.split(' ').map((w, i) => { const inner = el('span', { text: w + ' ' }); inner.style.setProperty('--i', String(i)); return el('span', { className: 'word' }, inner); });
   const badgeCls = (k) => `badge badge--${k === 'documented' ? 'history' : k}`;
 
+  // Keep long names (e.g. Thiruparankundram) within the hero: shrink until every word fits and at most ~3 lines are used.
+  const fitTitle = () => {
+    const title = aside.querySelector('#detail-title'); if (!title) return;
+    title.style.fontSize = '';
+    const box = title.parentElement, cs = getComputedStyle(title);
+    let size = parseFloat(cs.fontSize); const lh = parseFloat(cs.lineHeight) / size || 1;
+    const words = [...title.querySelectorAll('.word')];
+    for (let i = 0; i < 40 && size > 30; i++) {
+      const wide = words.some((w) => w.offsetWidth > box.clientWidth), tall = title.getBoundingClientRect().height > size * lh * 3.3;
+      if (!wide && !tall) break;
+      size *= 0.93; title.style.fontSize = size.toFixed(1) + 'px';
+    }
+  };
+  let fitTimer = null;
+  window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitTitle, 120); });
+
   function build(lm, lang) {
     L = lang; abort?.abort(); io?.disconnect(); io2?.disconnect(); io3?.disconnect();
     abort = new AbortController();
@@ -191,7 +207,8 @@ export function createDetailView(root, store, { onReset, getScene }) {
     io3.observe(where);
     const pd = aside.querySelector('[data-dot="photos"]'); if (pd) pd.hidden = true;
     loadNow();
-    requestAnimationFrame(() => hero.classList.add('in'));
+    requestAnimationFrame(() => { fitTitle(); hero.classList.add('in'); });
+    document.fonts?.ready.then(() => { if (!aside.hidden) fitTitle(); });
   }
 
   aside.addEventListener('scroll', () => {
